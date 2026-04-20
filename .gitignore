@@ -1,0 +1,54 @@
+# --- Runtime logs (all server implementations append here) ---
+# Matches websocket_server.log in php/, python/, express/, rust/, etc.
+websocket_server.log
+
+# --- Node.js (express/) ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- Rust (rust/) ---
+# Build output (not root-anchored — ignores rust/target/)
+target/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- PHP (optional local tooling; Composer) ---
+vendor/
+
+# --- Environment & secrets ---
+.env
+.env.*
+!.env.example
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Editors / IDEs ---
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.sublime-*
+
+# --- Debug / coverage (if you add tests later) ---
+coverage/
+.nyc_output/
+*.lcov

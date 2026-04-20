@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebSocket Two Node Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #f4f6f8;
+      color: #1f2937;
+    }
+    h1 {
+      margin-bottom: 8px;
+    }
+    .muted {
+      color: #6b7280;
+      margin-top: 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+    .row {
+      margin-bottom: 10px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+      color: #374151;
+    }
+    input, textarea, button {
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 14px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+      font-family: Consolas, Monaco, monospace;
+      background: #0b1020;
+      color: #d1fae5;
+    }
+    .two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .status {
+      font-size: 13px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    .ok { color: #059669; }
+    .bad { color: #dc2626; }
+    .hint {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #4b5563;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 8px;
+      padding: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>WebSocket Two Node Demo</h1>
+  <p class="muted">Connect both nodes and send messages node-to-node through the relay server (<code>php/</code>, <code>python/</code>, <code>rust/</code>, or <code>express/</code>).</p>
+
+  <div class="row">
+    <label for="wsUrl">WebSocket URL</label>
+    <input id="wsUrl" type="text" value="ws://127.0.0.1:8080">
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Node A</h2>
+      <div id="statusA" class="status bad">Disconnected</div>
+      <div class="row">
+        <label for="nodeAName">Node name</label>
+        <input id="nodeAName" type="text" value="node-a">
+      </div>
+      <div class="two row">
+        <button id="connectA">Connect + Join</button>
+        <button id="disconnectA">Disconnect</button>
+      </div>
+      <div class="row">
+        <label for="toA">Send to node</label>
+        <input id="toA" type="text" value="node-b">
+      </div>
+      <div class="row">
+        <label for="msgA">Payload</label>
+        <input id="msgA" type="text" value="hello from node-a">
+      </div>
+      <div class="two row">
+        <button id="sendA">Send Message</button>
+        <button id="pingA">Ping</button>
+      </div>
+      <label for="logA">Node A log</label>
+      <textarea id="logA" readonly></textarea>
+    </div>
+
+    <div class="card">
+      <h2>Node B</h2>
+      <div id="statusB" class="status bad">Disconnected</div>
+      <div class="row">
+        <label for="nodeBName">Node name</label>
+        <input id="nodeBName" type="text" value="node-b">
+      </div>
+      <div class="two row">
+        <button id="connectB">Connect + Join</button>
+        <button id="disconnectB">Disconnect</button>
+      </div>
+      <div class="row">
+        <label for="toB">Send to node</label>
+        <input id="toB" type="text" value="node-a">
+      </div>
+      <div class="row">
+        <label for="msgB">Payload</label>
+        <input id="msgB" type="text" value="hello from node-b">
+      </div>
+      <div class="two row">
+        <button id="sendB">Send Message</button>
+        <button id="pingB">Ping</button>
+      </div>
+      <label for="logB">Node B log</label>
+      <textarea id="logB" readonly></textarea>
+    </div>
+  </div>
+
+  <div class="hint">
+    Start a server first (same protocol on port 8080):<br>
+    <strong>PHP:</strong> <code>cd php</code> then <code>php websocket_server.php</code><br>
+    <strong>Python:</strong> <code>cd python</code> then <code>python websocket_server.py</code><br>
+    <strong>Rust:</strong> <code>cd rust</code> then <code>cargo run --release</code><br>
+    <strong>Express:</strong> <code>cd express</code> then <code>npm install</code> and <code>node websocket_server.js</code><br>
+    Then open this page in a browser and connect both nodes.
+  </div>
+
+  <script>
+    function now() {
+      return new Date().toLocaleTimeString();
+    }
+
+    function appendLog(el, text) {
+      el.value += "[" + now() + "] " + text + "\n";
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setStatus(el, connected) {
+      el.textContent = connected ? "Connected" : "Disconnected";
+      el.className = "status " + (connected ? "ok" : "bad");
+    }
+
+    function setupNode(config) {
+      let socket = null;
+
+      const statusEl = document.getElementById(config.statusId);
+      const nodeNameEl = document.getElementById(config.nodeNameId);
+      const toEl = document.getElementById(config.toId);
+      const msgEl = document.getElementById(config.msgId);
+      const logEl = document.getElementById(config.logId);
+      const connectBtn = document.getElementById(config.connectId);
+      const disconnectBtn = document.getElementById(config.disconnectId);
+      const sendBtn = document.getElementById(config.sendId);
+      const pingBtn = document.getElementById(config.pingId);
+      const wsUrlEl = document.getElementById("wsUrl");
+
+      function sendJson(payload) {
+        if (!socket || socket.readyState !== WebSocket.OPEN) {
+          appendLog(logEl, "Cannot send. Socket not connected.");
+          return;
+        }
+        socket.send(JSON.stringify(payload));
+      }
+
+      connectBtn.addEventListener("click", function () {
+        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+          appendLog(logEl, "Already connected or connecting.");
+          return;
+        }
+
+        socket = new WebSocket(wsUrlEl.value.trim());
+        appendLog(logEl, "Connecting to " + wsUrlEl.value.trim() + " ...");
+
+        socket.onopen = function () {
+          setStatus(statusEl, true);
+          appendLog(logEl, "Socket opened.");
+          sendJson({
+            type: "join",
+            node: nodeNameEl.value.trim()
+          });
+        };
+
+        socket.onmessage = function (event) {
+          appendLog(logEl, "RX " + event.data);
+        };
+
+        socket.onerror = function () {
+          appendLog(logEl, "Socket error.");
+        };
+
+        socket.onclose = function () {
+          setStatus(statusEl, false);
+          appendLog(logEl, "Socket closed.");
+        };
+      });
+
+      disconnectBtn.addEventListener("click", function () {
+        if (socket) {
+          socket.close();
+        }
+      });
+
+      sendBtn.addEventListener("click", function () {
+        sendJson({
+          type: "message",
+          to: toEl.value.trim(),
+          payload: msgEl.value
+        });
+      });
+
+      pingBtn.addEventListener("click", function () {
+        sendJson({ type: "ping" });
+      });
+    }
+
+    setupNode({
+      statusId: "statusA",
+      nodeNameId: "nodeAName",
+      toId: "toA",
+      msgId: "msgA",
+      logId: "logA",
+      connectId: "connectA",
+      disconnectId: "disconnectA",
+      sendId: "sendA",
+      pingId: "pingA"
+    });
+
+    setupNode({
+      statusId: "statusB",
+      nodeNameId: "nodeBName",
+      toId: "toB",
+      msgId: "msgB",
+      logId: "logB",
+      connectId: "connectB",
+      disconnectId: "disconnectB",
+      sendId: "sendB",
+      pingId: "pingB"
+    });
+  </script>
+</body>
+</html>

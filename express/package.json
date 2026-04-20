@@ -1,0 +1,15 @@
+{
+  "name": "websocket-relay-express",
+  "private": true,
+  "version": "1.0.0",
+  "description": "WebSocket relay server (same protocol as php/ and python/)",
+  "main": "websocket_server.js",
+  "scripts": {
+    "start": "node websocket_server.js",
+    "test": "node test_websocket.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
